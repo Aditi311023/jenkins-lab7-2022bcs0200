@@ -5,7 +5,7 @@ pipeline {
         DOCKER_IMAGE   = "aditisaugat/wine_predict_2022bcs0200:latest"
         CONTAINER_NAME = "wine-test-${BUILD_NUMBER}"
         HOST_PORT      = "18000"
-        API_BASE_URL   = "http://localhost:18000"
+        API_BASE_URL   = "http://host.docker.internal:18000"
         TIMEOUT_SECS   = "60"
     }
 
@@ -90,22 +90,16 @@ pipeline {
                     echo "HTTP Status : ${httpCode}"
                     echo "Body        : ${body}"
 
-                    // Validation 1 - HTTP 200
                     if (httpCode != "200") {
                         error "Expected HTTP 200 for valid input, got ${httpCode}"
                     }
-
-                    // Validation 2 - prediction field exists
                     if (!body.contains('"prediction"')) {
                         error "Missing 'prediction' field in response!"
                     }
-
-                    // Validation 3 - prediction is numeric
                     def matcher = body =~ /"prediction"\s*:\s*([\d.eE+\-]+)/
                     if (!matcher) {
                         error "'prediction' value is not numeric!"
                     }
-
                     echo "==> VALID REQUEST PASSED. Prediction value: ${matcher[0][1]}"
                 }
             }
@@ -113,7 +107,7 @@ pipeline {
 
         stage('Send Invalid Request') {
             steps {
-                echo "==> [Stage 5] Sending INVALID request (missing all wine fields)..."
+                echo "==> [Stage 5] Sending INVALID request..."
                 script {
                     def response = sh(
                         script: """
@@ -134,16 +128,12 @@ pipeline {
                     echo "HTTP Status : ${httpCode}"
                     echo "Body        : ${body}"
 
-                    // Validation - must NOT be 200
                     if (httpCode == "200") {
                         error "Expected error for invalid input but got HTTP 200!"
                     }
-
-                    // Validation - must contain error detail
                     if (!body.contains("detail") && !body.contains("error")) {
                         error "No meaningful error message in response!"
                     }
-
                     echo "==> INVALID REQUEST CORRECTLY REJECTED with HTTP ${httpCode}"
                 }
             }
